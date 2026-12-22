@@ -472,7 +472,7 @@
       },
     };
 
-    const STORAGE_KEY = 'qashrul_ilmi_builder_v5';
+    const STORAGE_KEY = 'qashrul_ilmi_builder_v6';
     let SITE = clone(DEFAULT_SITE);
     let isAdmin = false;
     let currentRoute = 'beranda';
@@ -561,6 +561,41 @@
       return `<span class="exp-wrap" data-full="${esc(full)}" data-short="${esc(short)}" data-expanded="false"><span class="exp-text whitespace-pre-line">${esc(short)}</span> <button type="button" class="exp-btn font-semibold text-slatebrand underline decoration-slatebrand/50 underline-offset-2 hover:text-navy">Selengkapnya</button></span>`;
     }
 
+
+    function mapSiteImages_(obj, fn) {
+      if (!obj || typeof obj !== 'object') return;
+      if (obj.hero && typeof obj.hero.imageUrl === 'string') obj.hero.imageUrl = fn(obj.hero.imageUrl);
+      if (obj.profil && typeof obj.profil.imageUrl === 'string') obj.profil.imageUrl = fn(obj.profil.imageUrl);
+      if (Array.isArray(obj.products)) {
+        obj.products.forEach((p) => { if (p && typeof p.imageUrl === 'string') p.imageUrl = fn(p.imageUrl); });
+      }
+      if (Array.isArray(obj.customSections)) {
+        obj.customSections.forEach((cs) => { if (cs && typeof cs.imageUrl === 'string') cs.imageUrl = fn(cs.imageUrl); });
+      }
+    }
+    function serializeSiteForStorage(site) {
+      const c = clone(site);
+      mapSiteImages_(c, (u) => {
+        if (u === ASSET_HERO) return '__ASSET_HERO__';
+        if (u === ASSET_PROFIL) return '__ASSET_PROFIL__';
+        if (u === ASSET_PRODUK) return '__ASSET_PRODUK__';
+        return u;
+      });
+      return c;
+    }
+    function hydrateSiteAssets(site) {
+      mapSiteImages_(site, (u) => {
+        if (u === '__ASSET_HERO__') return ASSET_HERO;
+        if (u === '__ASSET_PROFIL__') return ASSET_PROFIL;
+        if (u === '__ASSET_PRODUK__') return ASSET_PRODUK;
+        return u;
+      });
+      if (site.profil && (site.profil.imageUrl === ASSET_HERO || !site.profil.imageUrl)) {
+        // Keep exact default only when explicitly marker/empty
+      }
+      return site;
+    }
+
     function loadLocal() {
       try {
         const raw = localStorage.getItem(STORAGE_KEY);
@@ -581,12 +616,13 @@
           if (!Array.isArray(SITE.profil.teamRoles)) SITE.profil.teamRoles = clone(DEFAULT_SITE.profil.teamRoles);
           if (!Array.isArray(SITE.customSections)) SITE.customSections = [];
           if (!Array.isArray(SITE.messages)) SITE.messages = [];
+          hydrateSiteAssets(SITE);
         }
       } catch (e) {}
     }
     function saveLocal() {
       try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(SITE));
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(serializeSiteForStorage(SITE)));
       } catch (e) {
         showToast('Memori browser penuh! Perkecil ukuran gambar atau gunakan link URL gambar.');
       }
@@ -654,7 +690,7 @@
       const f = inputEl.files && inputEl.files[0];
       if (!f) return;
       const isLogo = targetId === 'br-l';
-      const maxDim = isLogo ? 240 : 900;
+      const maxDim = isLogo ? 200 : 720;
       const r = new FileReader();
       r.onload = () => {
         const img = new Image();
@@ -671,7 +707,7 @@
           const ctx = canvas.getContext('2d');
           ctx.drawImage(img, 0, 0, w, h);
           const mime = isLogo ? 'image/png' : 'image/jpeg';
-          const outUrl = isLogo ? canvas.toDataURL('image/png') : canvas.toDataURL('image/jpeg', 0.78);
+          const outUrl = isLogo ? canvas.toDataURL('image/png') : canvas.toDataURL('image/jpeg', 0.68);
           const el = document.getElementById(targetId);
           if (el) el.value = outUrl;
           const prev = document.getElementById('prev-' + targetId);
@@ -728,7 +764,10 @@
         renderFooter();
         renderPage();
         closeModal();
-        showToast('Perubahan disimpan.');
+        showToast('Perubahan disimpan. Menyinkronkan ke Cloud...');
+        if (isAdmin && SITE.config.cmsApiUrl) {
+          pushCloudCms();
+        }
       });
     }
 
@@ -835,7 +874,7 @@
       const url = (SITE.config.cmsApiUrl || '').trim();
       if (!url || !url.startsWith('https://')) return;
       try {
-        const res = await fetch(url + (url.includes('?') ? '&' : '?') + 'action=getSiteData');
+        const res = await fetch(url + (url.includes('?') ? '&' : '?') + 'action=getSiteData&_t=' + Date.now(), { cache: 'no-store' });
         const json = await res.json();
         if (json && json.ok && json.siteData && typeof json.siteData === 'object') {
           const kept = Object.assign({}, DEFAULT_SITE.config, SITE.config, json.siteData.config || {});
@@ -846,6 +885,7 @@
           SITE = Object.assign(clone(DEFAULT_SITE), json.siteData);
           SITE.config = kept;
           if (!Array.isArray(SITE.messages)) SITE.messages = localMsgs;
+          hydrateSiteAssets(SITE);
           saveLocal();
           renderHeaderBrand();
           renderFooter();
@@ -866,7 +906,7 @@
         const res = await fetch(url, {
           method: 'POST',
           headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-          body: JSON.stringify({ action: 'saveSiteData', pin: window.__oldPin || SITE.config.adminPin, siteData: SITE }),
+          body: JSON.stringify({ action: 'saveSiteData', pin: window.__oldPin || SITE.config.adminPin, siteData: serializeSiteForStorage(SITE) }),
         });
         const json = await res.json();
         if (json && json.ok) {
