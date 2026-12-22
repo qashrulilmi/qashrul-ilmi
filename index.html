@@ -472,7 +472,7 @@
       },
     };
 
-    const STORAGE_KEY = 'qashrul_ilmi_builder_v6';
+    const STORAGE_KEY = 'qashrul_ilmi_builder_v7';
     let SITE = clone(DEFAULT_SITE);
     let isAdmin = false;
     let currentRoute = 'beranda';
@@ -620,7 +620,8 @@
         }
       } catch (e) {}
     }
-    function saveLocal() {
+    function saveLocal(skipTs) {
+      if (!skipTs) SITE.updatedAt = Date.now();
       try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(serializeSiteForStorage(SITE)));
       } catch (e) {
@@ -690,7 +691,7 @@
       const f = inputEl.files && inputEl.files[0];
       if (!f) return;
       const isLogo = targetId === 'br-l';
-      const maxDim = isLogo ? 200 : 720;
+      const maxDim = isLogo ? 180 : 720;
       const r = new FileReader();
       r.onload = () => {
         const img = new Image();
@@ -707,7 +708,7 @@
           const ctx = canvas.getContext('2d');
           ctx.drawImage(img, 0, 0, w, h);
           const mime = isLogo ? 'image/png' : 'image/jpeg';
-          const outUrl = isLogo ? canvas.toDataURL('image/png') : canvas.toDataURL('image/jpeg', 0.68);
+          const outUrl = isLogo ? canvas.toDataURL('image/webp', 0.82) : canvas.toDataURL('image/jpeg', 0.68);
           const el = document.getElementById(targetId);
           if (el) el.value = outUrl;
           const prev = document.getElementById('prev-' + targetId);
@@ -764,7 +765,7 @@
         renderFooter();
         renderPage();
         closeModal();
-        showToast('Perubahan disimpan. Menyinkronkan ke Cloud...');
+        showToast('Menyimpan ke Cloud... tunggu hingga muncul Tersinkron ✓');
         if (isAdmin && SITE.config.cmsApiUrl) {
           pushCloudCms();
         }
@@ -877,16 +878,27 @@
         const res = await fetch(url + (url.includes('?') ? '&' : '?') + 'action=getSiteData&_t=' + Date.now(), { cache: 'no-store' });
         const json = await res.json();
         if (json && json.ok && json.siteData && typeof json.siteData === 'object') {
+          const cloudTs = Number(json.siteData.updatedAt || 0);
+          const localTs = Number(SITE.updatedAt || 0);
+          const localLogo = (SITE.branding && SITE.branding.logoUrl) ? SITE.branding.logoUrl : '';
+          if (localTs > 0 && cloudTs > 0 && localTs > cloudTs) {
+            setCloudBadge('Ada perubahan lokal');
+            return;
+          }
           const kept = Object.assign({}, DEFAULT_SITE.config, SITE.config, json.siteData.config || {});
           if (!kept.cmsApiUrl) kept.cmsApiUrl = DEFAULT_SITE.config.cmsApiUrl;
           if (!kept.registrationAppUrl) kept.registrationAppUrl = DEFAULT_SITE.config.registrationAppUrl;
           if (!kept.managementAppUrl) kept.managementAppUrl = DEFAULT_SITE.config.managementAppUrl;
           const localMsgs = SITE.messages || [];
           SITE = Object.assign(clone(DEFAULT_SITE), json.siteData);
+          SITE.branding = Object.assign({}, DEFAULT_SITE.branding, json.siteData.branding || {});
+          if (!SITE.branding.logoUrl && localLogo && localTs >= cloudTs) {
+            SITE.branding.logoUrl = localLogo;
+          }
           SITE.config = kept;
           if (!Array.isArray(SITE.messages)) SITE.messages = localMsgs;
           hydrateSiteAssets(SITE);
-          saveLocal();
+          saveLocal(true);
           renderHeaderBrand();
           renderFooter();
           renderPage();
@@ -911,7 +923,7 @@
         const json = await res.json();
         if (json && json.ok) {
           setCloudBadge('Tersinkron ✓');
-          showToast('Konten disimpan ke Google Sheets & tampil untuk semua pengunjung.');
+          showToast('Tersimpan di Cloud ✓ — aman untuk di-refresh!');
         } else {
           setCloudBadge('Gagal sinkron');
           showToast('Gagal: ' + (json && json.error ? json.error : 'periksa URL/PIN'));
