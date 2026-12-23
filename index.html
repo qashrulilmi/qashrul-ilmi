@@ -472,7 +472,7 @@
       },
     };
 
-    const STORAGE_KEY = 'qashrul_ilmi_builder_v7';
+    const STORAGE_KEY = 'qashrul_ilmi_builder_v8';
     let SITE = clone(DEFAULT_SITE);
     let isAdmin = false;
     let currentRoute = 'beranda';
@@ -691,7 +691,7 @@
       const f = inputEl.files && inputEl.files[0];
       if (!f) return;
       const isLogo = targetId === 'br-l';
-      const maxDim = isLogo ? 180 : 720;
+      const maxDim = isLogo ? 160 : 720;
       const r = new FileReader();
       r.onload = () => {
         const img = new Image();
@@ -708,7 +708,7 @@
           const ctx = canvas.getContext('2d');
           ctx.drawImage(img, 0, 0, w, h);
           const mime = isLogo ? 'image/png' : 'image/jpeg';
-          const outUrl = isLogo ? canvas.toDataURL('image/webp', 0.82) : canvas.toDataURL('image/jpeg', 0.68);
+          const outUrl = isLogo ? canvas.toDataURL('image/png') : canvas.toDataURL('image/jpeg', 0.68);
           const el = document.getElementById(targetId);
           if (el) el.value = outUrl;
           const prev = document.getElementById('prev-' + targetId);
@@ -881,7 +881,7 @@
           const cloudTs = Number(json.siteData.updatedAt || 0);
           const localTs = Number(SITE.updatedAt || 0);
           const localLogo = (SITE.branding && SITE.branding.logoUrl) ? SITE.branding.logoUrl : '';
-          if (localTs > 0 && cloudTs > 0 && localTs > cloudTs) {
+          if (isAdmin && localTs > 0 && cloudTs > 0 && localTs > cloudTs) {
             setCloudBadge('Ada perubahan lokal');
             return;
           }
@@ -892,7 +892,7 @@
           const localMsgs = SITE.messages || [];
           SITE = Object.assign(clone(DEFAULT_SITE), json.siteData);
           SITE.branding = Object.assign({}, DEFAULT_SITE.branding, json.siteData.branding || {});
-          if (!SITE.branding.logoUrl && localLogo && localTs >= cloudTs) {
+          if (isAdmin && !SITE.branding.logoUrl && localLogo && localTs >= cloudTs) {
             SITE.branding.logoUrl = localLogo;
           }
           SITE.config = kept;
@@ -901,7 +901,7 @@
           saveLocal(true);
           renderHeaderBrand();
           renderFooter();
-          renderPage();
+          renderPage(false);
           setCloudBadge('Tersinkron ✓');
         }
       } catch (e) { setCloudBadge('Mode Lokal'); }
@@ -942,7 +942,7 @@
         const json = await res.json();
         if (json && json.ok && Array.isArray(json.forms)) {
           liveForms = json.forms.filter((f) => f && f.statusMode !== 'draft');
-          if (currentRoute === 'pendaftaran' || currentRoute === 'beranda' || currentRoute === 'program') renderPage();
+          if (currentRoute === 'pendaftaran' || currentRoute === 'beranda' || currentRoute === 'program') renderPage(false);
         }
       } catch (e) {}
     }
@@ -1296,10 +1296,10 @@
             <div class="mt-8 overflow-hidden rounded-lg border border-slate-200 bg-white shadow-sm">
               <button type="button" id="toggle-comp-btn" class="flex w-full items-center justify-between gap-3 bg-navy px-5 py-4 text-left text-white hover:bg-navy-light" aria-expanded="${compTableOpen}">
                 <span class="text-base font-bold">Tabel Perbandingan Program</span>
-                <span class="transition-transform ${compTableOpen ? 'rotate-180' : ''}" aria-hidden="true">&#9662;</span>
+                <span id="toggle-comp-chev" class="transition-transform ${compTableOpen ? 'rotate-180' : ''}" aria-hidden="true">&#9662;</span>
               </button>
 
-              <div class="${compTableOpen ? '' : 'hidden'}">
+              <div id="comp-table-panel" class="${compTableOpen ? '' : 'hidden'}">
                 ${isAdmin ? `<div class="flex flex-wrap gap-2 border-b border-slate-200 bg-slatebrand-soft/60 px-5 py-2.5">${adminBtn('+ Tambah Kolom / Jenis', 'add-comp-col')} ${adminBtn('+ Tambah Baris / Fitur', 'add-comp-row')}</div>` : ''}
                 <div class="table-scroll overflow-x-auto">
                   <table class="w-full min-w-[640px] border-collapse text-left text-sm">
@@ -1580,10 +1580,19 @@
       return ROUTES[r] ? r : 'beranda';
     }
 
-    function renderPage() {
-      currentRoute = getRoute();
+    let lastRenderedRoute = null;
+    function renderPage(animate) {
+      const nextRoute = getRoute();
+      const routeChanged = nextRoute !== lastRenderedRoute;
+      currentRoute = nextRoute;
+      const shouldAnimate = (animate !== false) && routeChanged;
       const root = document.getElementById('page-root');
-      root.innerHTML = ROUTES[currentRoute]();
+      let html = ROUTES[currentRoute]();
+      if (!shouldAnimate) {
+        html = html.replace(/\bpage-enter\b/g, '');
+      }
+      root.innerHTML = html;
+      lastRenderedRoute = currentRoute;
       document.querySelectorAll('.nav-link, .mobile-nav-link').forEach((a) => {
         a.classList.toggle('nav-active', a.dataset.route === currentRoute);
       });
@@ -1607,10 +1616,17 @@
       });
 
       const compBtn = document.getElementById('toggle-comp-btn');
-      if (compBtn) compBtn.addEventListener('click', () => { compTableOpen = !compTableOpen; renderPage(); });
+      if (compBtn) compBtn.addEventListener('click', () => {
+        compTableOpen = !compTableOpen;
+        compBtn.setAttribute('aria-expanded', String(compTableOpen));
+        const panel = document.getElementById('comp-table-panel');
+        const chev = document.getElementById('toggle-comp-chev');
+        if (panel) panel.classList.toggle('hidden', !compTableOpen);
+        if (chev) chev.classList.toggle('rotate-180', compTableOpen);
+      });
 
       root.querySelectorAll('.ptype-btn').forEach((btn) => {
-        btn.addEventListener('click', () => { activeProgramType = btn.dataset.ptype; renderPage(); });
+        btn.addEventListener('click', () => { activeProgramType = btn.dataset.ptype; renderPage(false); });
       });
 
       const tb = document.getElementById('testi-box');
@@ -2249,6 +2265,11 @@
     renderPage();
     loadCloudCms();
     if (SITE.config.registrationAppUrl) fetchLiveRegistration();
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible' && !isAdmin) {
+        loadCloudCms();
+      }
+    });
   </script>
 </body>
 </html>
