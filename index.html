@@ -58,6 +58,7 @@
       from { opacity: 0; transform: translateX(10px); }
       to { opacity: 1; transform: translateX(0); }
     }
+    .sec-collapsed { display: none !important; }
   </style>
 </head>
 <body class="min-h-screen flex flex-col overflow-x-hidden bg-white text-slate-800">
@@ -886,19 +887,7 @@
         }
       });
 
-      root.querySelectorAll('[data-sec-toggle]').forEach((btn) => {
-        btn.addEventListener('click', () => {
-          const key = btn.dataset.secToggle;
-          sectionCollapsed[key] = !sectionCollapsed[key];
-          const closed = sectionCollapsed[key];
-          btn.setAttribute('aria-expanded', String(!closed));
-          const body = document.getElementById('sec-body-' + key);
-          if (body) body.classList.toggle('hidden', closed);
-          const spans = btn.querySelectorAll('span');
-          if (spans[0]) spans[0].textContent = closed ? 'Tampilkan' : 'Perkecil';
-          if (spans[1]) spans[1].classList.toggle('rotate-180', !closed);
-        });
-      });
+      // Section toggle handled globally via event delegation below
 
       if (isAdmin) {
         root.querySelectorAll('[data-drag-list]').forEach((listEl) => {
@@ -1173,7 +1162,7 @@
                 </div>
                 <div class="flex flex-wrap gap-2">${adminBtn('+ Tambah Kartu', 'add-advantage')} ${sectionToggleBtn('adv', 'Keunggulan')}</div>
               </div>
-              <div id="sec-body-adv" class="${sectionCollapsed.adv ? 'hidden' : ''} mt-8 grid gap-6 md:grid-cols-3" data-drag-list="advantages">
+              <div id="sec-body-adv" class="${sectionCollapsed.adv ? 'sec-collapsed' : ''} mt-8 grid gap-6 md:grid-cols-3" data-drag-list="advantages">
                 ${(h.advantages || []).map((a) => `
                   <article ${isAdmin ? 'draggable="true"' : ''} data-drag-id="${esc(a.id)}" class="card-hover rounded-lg border border-slate-200 bg-ivory/70 p-6 shadow-sm">
                     ${dragHandleHtml()}
@@ -1198,7 +1187,7 @@
                 </div>
                 <div class="flex flex-wrap items-center gap-3"><a href="#/pendaftaran" class="text-sm font-semibold text-navy underline decoration-slatebrand underline-offset-4 hover:text-slatebrand">Lihat semua &rarr;</a> ${sectionToggleBtn('home-cls', 'Kelas')}</div>
               </div>
-              <div id="sec-body-home-cls" class="${sectionCollapsed['home-cls'] ? 'hidden' : ''} mt-8 grid gap-6 lg:grid-cols-2">${openClasses.slice(0, 4).map(renderClassCard).join('')}</div>
+              <div id="sec-body-home-cls" class="${sectionCollapsed['home-cls'] ? 'sec-collapsed' : ''} mt-8 grid gap-6 lg:grid-cols-2">${openClasses.slice(0, 4).map(renderClassCard).join('')}</div>
             </div>
           </section>
         ` : ''}
@@ -1304,7 +1293,7 @@
         <section class="border-t border-slate-200 bg-white py-14">
           <div class="mx-auto max-w-4xl px-4 sm:px-6 lg:px-8">
             <div class="flex items-center justify-between gap-2"><h2 class="text-2xl font-bold text-navy">Visi &amp; Misi</h2>${sectionToggleBtn('visi', 'Visi')}</div>
-            <ol id="sec-body-visi" class="${sectionCollapsed.visi ? 'hidden' : ''} mt-6 space-y-3 text-base leading-relaxed text-slate-700">
+            <ol id="sec-body-visi" class="${sectionCollapsed.visi ? 'sec-collapsed' : ''} mt-6 space-y-3 text-base leading-relaxed text-slate-700">
               ${(p.visiMisi || []).map((vm, i) => `
                 <li class="flex gap-3 rounded-md border border-slate-200 bg-ivory/60 p-4">
                   <span class="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-navy text-xs font-bold text-white">${i + 1}</span>
@@ -1324,7 +1313,7 @@
               </div>
               <div class="flex flex-wrap gap-2">${adminBtn('+ Tambah Pengajar', 'add-teacher')} ${sectionToggleBtn('teachers', 'Pengajar')}</div>
             </div>
-            <div id="sec-body-teachers" class="${sectionCollapsed.teachers ? 'hidden' : ''} mt-6 grid gap-5 sm:grid-cols-2 lg:grid-cols-3" data-drag-list="teachers">
+            <div id="sec-body-teachers" class="${sectionCollapsed.teachers ? 'sec-collapsed' : ''} mt-6 grid gap-5 sm:grid-cols-2 lg:grid-cols-3" data-drag-list="teachers">
               ${(p.teachers || []).map((t) => `
                 <article ${isAdmin ? 'draggable="true"' : ''} data-drag-id="${esc(t.id)}" class="card-hover rounded-lg border border-slate-200 bg-white p-6 shadow-sm">
                   ${dragHandleHtml()}
@@ -1354,7 +1343,7 @@
               </div>
             </div>
 
-            <div id="sec-body-team" class="${sectionCollapsed.team ? 'hidden' : ''} mt-8 space-y-5">
+            <div id="sec-body-team" class="${sectionCollapsed.team ? 'sec-collapsed' : ''} mt-8 space-y-5">
               ${roles.map((role, rIdx) => {
                 const members = (p.team || []).filter((m) => m.role === role);
                 if (!members.length && !isAdmin) return '';
@@ -1409,7 +1398,7 @@
                 <span id="toggle-comp-chev" class="transition-transform ${compTableOpen ? 'rotate-180' : ''}" aria-hidden="true">&#9662;</span>
               </button>
 
-              <div id="comp-table-panel" class="${compTableOpen ? '' : 'hidden'}">
+              <div id="comp-table-panel" class="${compTableOpen ? '' : 'sec-collapsed'}">
                 ${isAdmin ? `<div class="flex flex-wrap gap-2 border-b border-slate-200 bg-slatebrand-soft/60 px-5 py-2.5">${adminBtn('+ Tambah Kolom / Jenis', 'add-comp-col')} ${adminBtn('+ Tambah Baris / Fitur', 'add-comp-row')}</div>` : ''}
                 <div class="table-scroll overflow-x-auto">
                   <table class="w-full min-w-[640px] border-collapse text-left text-sm">
@@ -1461,7 +1450,7 @@
                       ${sectionToggleBtn('prog-' + p.id, p.name)}
                     </div>
                   </div>
-                  <div id="sec-body-prog-${esc(p.id)}" class="${sectionCollapsed['prog-' + p.id] ? 'hidden' : ''}">
+                  <div id="sec-body-prog-${esc(p.id)}" class="${sectionCollapsed['prog-' + p.id] ? 'sec-collapsed' : ''}">
 
                   ${p.desc ? `<p class="mt-3 max-w-4xl text-sm leading-relaxed text-slate-700 sm:text-base">${expandableText(p.desc, 200)}</p>` : ''}
 
@@ -1733,12 +1722,17 @@
       });
 
       const compBtn = document.getElementById('toggle-comp-btn');
-      if (compBtn) compBtn.addEventListener('click', () => {
+      if (compBtn) compBtn.addEventListener('click', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
         compTableOpen = !compTableOpen;
         compBtn.setAttribute('aria-expanded', String(compTableOpen));
         const panel = document.getElementById('comp-table-panel');
         const chev = document.getElementById('toggle-comp-chev');
-        if (panel) panel.classList.toggle('hidden', !compTableOpen);
+        if (panel) {
+          panel.classList.toggle('sec-collapsed', !compTableOpen);
+          panel.style.display = compTableOpen ? '' : 'none';
+        }
         if (chev) chev.classList.toggle('rotate-180', compTableOpen);
       });
 
@@ -2374,6 +2368,27 @@
     backBtn.addEventListener('click', () => window.scrollTo({ top: 0, behavior: 'smooth' }));
 
     window.addEventListener('hashchange', () => { renderPage(); window.scrollTo({ top: 0, behavior: 'smooth' }); });
+
+
+    // Global event delegation for bulletproof section collapse/expand (even inside draggable cards)
+    document.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-sec-toggle]');
+      if (!btn) return;
+      e.preventDefault();
+      e.stopPropagation();
+      const key = btn.getAttribute('data-sec-toggle');
+      sectionCollapsed[key] = !sectionCollapsed[key];
+      const closed = !!sectionCollapsed[key];
+      btn.setAttribute('aria-expanded', String(!closed));
+      const body = document.getElementById('sec-body-' + key);
+      if (body) {
+        body.classList.toggle('sec-collapsed', closed);
+        body.style.display = closed ? 'none' : '';
+      }
+      const spans = btn.querySelectorAll('span');
+      if (spans[0]) spans[0].textContent = closed ? 'Tampilkan' : 'Perkecil';
+      if (spans[1]) spans[1].classList.toggle('rotate-180', !closed);
+    });
 
     // Init
     loadLocal();
